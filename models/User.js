@@ -16,13 +16,26 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: true
+      required: function () {
+        return this.provider !== "google";
+      }
     },
     password: {
       type: String,
-      required: true
-    }
-    , isActive: {
+      required: function () {
+        return this.provider !== "google";
+      }
+    },
+    provider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local"
+    },
+    googleId: {
+      type: String,
+      default: null
+    },
+    isActive: {
       type: Boolean,
       default: true       // ✅ Default active
     },
