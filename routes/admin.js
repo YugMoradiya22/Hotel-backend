@@ -57,6 +57,9 @@ router.get("/users", async (req, res) => {
 router.put("/users/:id/toggle-status", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
     const user = await getCol("users").findOne({ _id: new ObjectId(id) });
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
@@ -79,6 +82,9 @@ router.put("/users/:id/toggle-status", async (req, res) => {
 router.put("/users/:id/role", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
     const { role } = req.body;
     if (!["admin", "user"].includes(role)) {
       return res.status(400).json({ success: false, message: "Invalid role" });
@@ -121,10 +127,18 @@ router.put("/bookings/:id/status", async (req, res) => {
     if (bookingStatus) updateFields.bookingStatus = bookingStatus;
     if (paymentStatus) updateFields.paymentStatus = paymentStatus;
 
-    await getCol("bookings").updateOne(
-      { _id: new ObjectId(id) },
+    const filter = ObjectId.isValid(id)
+      ? { _id: new ObjectId(id) }
+      : { bookingId: id };
+
+    const result = await getCol("bookings").updateOne(
+      filter,
       { $set: updateFields }
     );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
 
     res.json({ success: true, message: "Booking updated successfully" });
   } catch (error) {
@@ -181,6 +195,9 @@ router.post("/rooms", async (req, res) => {
 router.delete("/rooms/:id", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid room ID" });
+    }
     await getCol("rooms").deleteOne({ _id: new ObjectId(id) });
     res.json({ success: true, message: "Room deleted successfully" });
   } catch (error) {
@@ -208,6 +225,9 @@ router.get("/messages", async (req, res) => {
 router.delete("/messages/:id", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid message ID" });
+    }
     await getCol("contactmessages").deleteOne({ _id: new ObjectId(id) });
     res.json({ success: true, message: "Message deleted successfully" });
   } catch (error) {

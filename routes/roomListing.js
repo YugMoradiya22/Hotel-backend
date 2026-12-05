@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const RoomListing = require("../models/RoomListing"); // Ensure path is correct
 const router = express.Router();
 
@@ -36,6 +37,9 @@ router.get("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const roomId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
     const updateData = req.body;
     
     const updatedRoom = await RoomListing.findByIdAndUpdate(roomId, updateData, { new: true });
@@ -54,6 +58,9 @@ router.put("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   try { 
     const roomId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
     const deletedRoom = await RoomListing.findByIdAndDelete(roomId);
     
     if (!deletedRoom) {

@@ -122,6 +122,9 @@ router.post("/tasks", async (req, res) => {
 router.put("/tasks/:id/status", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID" });
+    }
     const { status } = req.body;
 
     await getCol("tasks").updateOne(
@@ -140,6 +143,9 @@ router.put("/tasks/:id/status", async (req, res) => {
 router.delete("/tasks/:id", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid task ID" });
+    }
     await getCol("tasks").deleteOne({ _id: new ObjectId(id) });
     res.json({ success: true, message: "Task removed" });
   } catch (error) {
@@ -175,6 +181,9 @@ router.get("/rooms", async (req, res) => {
 router.put("/rooms/:id/housekeeping", async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid room ID" });
+    }
     const { housekeepingStatus } = req.body;
 
     await getCol("rooms").updateOne(
