@@ -78,6 +78,7 @@ router.post("/", async (req, res) => {
       checkOut,
       guests,
       price,
+      baseAmount,
       totalAmount,
       guestName,
       guestEmail,
@@ -110,6 +111,30 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // 🎁 RULE 3: APPLY SEASONAL PRIVILEGES VIP DISCOUNT ONLY IF REGISTERED IN SUBSCRIBERS
+    const cleanGuestEmail = typeof guestEmail === "string" ? guestEmail.trim().toLowerCase() : "";
+    let discountPercent = 0;
+    let discountAmount = 0;
+    const hasBaseAmount = Number(baseAmount) > 0;
+    let finalTotal = hasBaseAmount
+      ? Number(baseAmount) + Math.round(Number(baseAmount) * 0.12)
+      : Number(totalAmount) || 499;
+
+    if (cleanGuestEmail) {
+      const sub = await getCol("subscribers").findOne({ email: cleanGuestEmail });
+      if (sub && sub.isActive !== false) {
+        const defaultDiscount = Math.min(90, Math.max(0, Number(process.env.VIP_DISCOUNT_PERCENT || 30)));
+        discountPercent = typeof sub.discountPercent === "number" ? sub.discountPercent : defaultDiscount;
+        if (hasBaseAmount && discountPercent > 0) {
+          const base = Number(baseAmount);
+          discountAmount = Math.round(base * (discountPercent / 100));
+          const discountedBase = Math.max(0, base - discountAmount);
+          const taxes = Math.round(discountedBase * 0.12);
+          finalTotal = discountedBase + taxes;
+        }
+      }
+    }
+
     const bookingRef = `RP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const newBooking = {
       bookingId: bookingRef,
@@ -118,11 +143,13 @@ router.post("/", async (req, res) => {
       checkIn: checkIn ? new Date(checkIn) : new Date(),
       checkOut: checkOut ? new Date(checkOut) : new Date(Date.now() + 86400000),
       guests: guests || "2 Guests",
-      price: price || "$499",
-      totalAmount: Number(totalAmount) || 499,
+      price: price || `$${finalTotal}`,
+      discountPercent,
+      discountAmount,
+      totalAmount: finalTotal,
       firstName: guestName ? guestName.split(" ")[0] : "Guest",
       lastName: guestName ? guestName.split(" ").slice(1).join(" ") : "",
-      guestEmail: guestEmail || "guest@example.com",
+      guestEmail: cleanGuestEmail || "guest@example.com",
       guestPhone: guestPhone || "",
       specialRequests: specialRequests || "",
       paymentStatus: "Paid",

@@ -2,6 +2,8 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const path = require("path");
+const fs = require("fs");
 const app = express();
 const roomRoutes = require("./routes/roomListing");
 app.use(cors());
@@ -60,6 +62,27 @@ app.post("/api/contact", async (req, res) => {
   }
 });
 
+const DEFAULT_VIP_DISCOUNT = Math.min(90, Math.max(0, Number(process.env.VIP_DISCOUNT_PERCENT || 30)));
+
+app.get("/api/subscribe/check", async (req, res) => {
+  try {
+    const cleanEmail = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    if (!cleanEmail) {
+      return res.json({ subscribed: false, discountPercent: 0 });
+    }
+    const sub = await mongoose.connection.collection("subscribers").findOne({ email: cleanEmail });
+    if (!sub || sub.isActive === false) {
+      return res.json({ subscribed: false, discountPercent: 0 });
+    }
+    const discountPercent =
+      typeof sub.discountPercent === "number" ? sub.discountPercent : DEFAULT_VIP_DISCOUNT;
+    res.json({ subscribed: true, discountPercent });
+  } catch (error) {
+    console.error("Subscribe check error:", error);
+    res.status(500).json({ subscribed: false, discountPercent: 0 });
+  }
+});
+
 app.post("/api/subscribe", async (req, res) => {
   try {
     const { email } = req.body || {};
@@ -69,10 +92,25 @@ app.post("/api/subscribe", async (req, res) => {
     }
     await mongoose.connection.collection("subscribers").updateOne(
       { email: cleanEmail },
-      { $setOnInsert: { email: cleanEmail, createdAt: new Date() } },
+      {
+        $setOnInsert: {
+          email: cleanEmail,
+          discountPercent: DEFAULT_VIP_DISCOUNT,
+          isActive: true,
+          createdAt: new Date()
+        },
+        $set: { updatedAt: new Date() }
+      },
       { upsert: true }
     );
-    res.status(201).json({ success: true, message: "Subscribed successfully" });
+    const sub = await mongoose.connection.collection("subscribers").findOne({ email: cleanEmail });
+    const discountPercent =
+      typeof sub?.discountPercent === "number" ? sub.discountPercent : DEFAULT_VIP_DISCOUNT;
+    res.status(201).json({
+      success: true,
+      discountPercent,
+      message: `Subscribed successfully! ${discountPercent}% VIP discount unlocked.`
+    });
   } catch (error) {
     console.error("Subscribe error:", error);
     res.status(500).json({ success: false, message: "Subscription failed" });
@@ -80,9 +118,27 @@ app.post("/api/subscribe", async (req, res) => {
 });
 // ----------------------------
 
-app.get("/", (req, res) => {
-  res.send("Backend is running");
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok", message: "Backend is running" });
 });
+
+const frontendBuildPath = path.join(__dirname, "../frontend/build");
+const frontendIndexPath = path.join(frontendBuildPath, "index.html");
+
+if (fs.existsSync(frontendIndexPath)) {
+  app.use(express.static(frontendBuildPath));
+
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) {
+      return next();
+    }
+    res.sendFile(frontendIndexPath);
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.send("Backend is running");
+  });
+}
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
