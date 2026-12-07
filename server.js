@@ -125,20 +125,17 @@ app.get("/api/health", (req, res) => {
 const frontendBuildPath = path.join(__dirname, "../frontend/build");
 const frontendIndexPath = path.join(frontendBuildPath, "index.html");
 
-if (fs.existsSync(frontendIndexPath)) {
-  app.use(express.static(frontendBuildPath));
+app.use(express.static(frontendBuildPath));
 
-  app.get("*", (req, res, next) => {
-    if (req.path.startsWith("/api")) {
-      return next();
-    }
-    res.sendFile(frontendIndexPath);
-  });
-} else {
-  app.get("/", (req, res) => {
-    res.send("Backend is running");
-  });
-}
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api")) {
+    return next();
+  }
+  if (fs.existsSync(frontendIndexPath)) {
+    return res.sendFile(frontendIndexPath);
+  }
+  res.send("Backend is running");
+});
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT, () => {
